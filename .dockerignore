@@ -1,8 +1,5 @@
 node_modules
-client/node_modules
-client/dist
-downloads/*
-!downloads/.gitkeep
+test
 .git
 .env
 .env.local
@@ -10,3 +7,6 @@ downloads/*
 npm-debug.log*
 .DS_Store
 Thumbs.db
+*.mp3
+*.m4a
+cookies.txt

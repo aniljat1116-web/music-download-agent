@@ -1,13 +1,11 @@
 # Dependencies
 node_modules/
-client/node_modules/
 
-# Downloaded media files
-downloads/*
-!downloads/.gitkeep
-
-# Build outputs
-client/dist/
+# Temporary audio / cookies files
+*.mp3
+*.m4a
+*.part
+cookies.txt
 
 # Logs
 *.log

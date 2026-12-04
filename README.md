@@ -1,233 +1,135 @@
-# 🎧 Music Download Agent
+# TuneGuessr Music Download Agent
 
-<div align="center">
-
-![Node.js](https://img.shields.io/badge/Node.js-v20%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)
-![Express](https://img.shields.io/badge/Express-4.x-000000?style=for-the-badge&logo=express&logoColor=white)
-![React](https://img.shields.io/badge/React-19.x-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![Puppeteer](https://img.shields.io/badge/Puppeteer--Core-24.x-40B5A4?style=for-the-badge&logo=puppeteer&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
-
-**A powerful, standalone YouTube Music Download Agent built with React, Node.js/Express, and Puppeteer browser automation.**
-
-[Features](#-key-features) • [Architecture](#-architecture) • [Getting Started](#-getting-started) • [API Docs](#-api-reference) • [Testing](#-running-tests)
-
-</div>
+Lightweight audio downloader service for **TuneGuessr** (`https://music-party-game.onrender.com/`).  
+Built with **Node.js + Express**, using **yt-dlp** and **ffmpeg** directly to extract YouTube audio and stream 128 kbps MP3 files with automatic per-request temp directory cleanup.
 
 ---
 
-## 🌟 Key Features
+## Features
 
-- **Automated Browser Conversion**: Navigates and controls [youaudiodown.com](https://youaudiodown.com/) using Microsoft Edge or Google Chrome with stealth configuration (`--disable-blink-features=AutomationControlled`, authentic browser User-Agents, and automated Turnstile challenge handling).
-- **High-Speed Chunked Range Downloader**: YouTube limits raw audio streaming to playback bitrate (~35 KB/s). Our downloader partitions media requests into parallel HTTP byte-range chunks and merges them, allowing a typical 3.5 MB track to download in **under 3 seconds**.
-- **Live Pipeline Streaming (SSE)**: Real-time progress updates via Server-Sent Events, updating the UI at every stage:
-  1. `Validating URL`
-  2. `Launching Browser`
-  3. `Connecting & Submitting Form`
-  4. `Processing & Converting Audio Stream`
-  5. `Chunked Range Download`
-  6. `Disk & Integrity Verification`
-- **Modern Obsidian Dark UI**: Designed with glassmorphism, glowing pulse accents, responsive layout, live terminal logs, and a built-in HTML5 audio player.
-- **Downloaded Library**: Embedded playback, file download, and delete controls directly managing the `downloads/` folder.
-- **Fail-Safe Integrity**: Verifies file existence and non-zero byte size on disk before marking tasks complete.
-- **Standalone**: Cleanly isolated from any other applications or games.
+- **Direct `yt-dlp` + `ffmpeg` extraction**: No headless browser or third-party converter scraping.
+- **MP3 (128 kbps) streaming**: Downloads best audio and converts to MP3, returning `Content-Type: audio/mpeg`.
+- **Single-video validation**: Accepts `youtube.com`, `youtu.be`, and `music.youtube.com` video links; rejects playlists and non-YouTube URLs.
+- **10-minute duration cap**: Rejects videos longer than 10 minutes and livestreams before downloading.
+- **Zero disk accumulation**: Creates an isolated temp directory per request and deletes it after the response completes or fails.
+- **Free-tier safe concurrency**: Limits active downloads (default `2`) with a bounded queue (`6`) and returns `429 Too Many Requests` when busy.
+- **90-second download timeout**: Prevents hung requests from exhausting Render resources.
+- **Optional YouTube cookies**: Supports `YT_COOKIES_PATH` (or `YT_COOKIES_BASE64`) to handle YouTube datacenter IP bot checks.
+- **Automatic `yt-dlp` updates**: Updates `yt-dlp` at startup and every 24 hours so YouTube changes don't break extraction.
 
 ---
 
-## 🏗️ Architecture
-
-```mermaid
-flowchart LR
-    User[User / Web UI] -->|YouTube URL| Express[Express Server :5000]
-    Express -->|Job Created & SSE| User
-    Express -->|Stealth Launch| Browser[Puppeteer / Edge Browser]
-    Browser -->|POST URL & Solve| YouAudio[youaudiodown.com]
-    YouAudio -->|Audio Stream URL| Browser
-    Browser -->|Extract Media Metadata| Express
-    Express -->|Parallel Range Requests| YouTubeCDN[GoogleVideo CDN]
-    YouTubeCDN -->|Chunk Assembly| DownloadsFolder[(downloads/ Folder)]
-    Express -->|Integrity Verified| User
-```
-
----
-
-## 🔍 Inspected Website Interface
-
-Before development, `https://youaudiodown.com/` was reverse-engineered to identify its exact selectors and client scripts:
-
-| Element | Selector / Mechanism | Role |
-|---|---|---|
-| **Input Bar** | `#ymdUrlInput` (`.ymd-url-input`) | Target field where YouTube URL is typed |
-| **Convert Button** | `#xrespond-tools-turnstile` (`.ymd-fetch-btn`) | Submits URL and triggers Turnstile verification |
-| **Status Message** | `#ymdErrorMessage` | Displays conversion errors, blocks, or rate limits |
-| **Preview Container** | `#ymdAudioPreview` | Becomes visible upon successful stream extraction |
-| **Metadata** | `#ymdAudioTitle`, `#ymdAudioDuration`, `#ymdAudioUploader` | Track title, length, and artist |
-| **Download Trigger** | `#ymdDownloadBtn` (`button[data-ymd-download]`) | Triggers direct stream resolution |
-
----
-
-## 🚀 Getting Started (Windows)
-
-### Prerequisites
-- **Node.js**: v18.0.0 or later (v20+ or v24 recommended)
-- **Browser**: Microsoft Edge (pre-installed on Windows 10/11) or Google Chrome
-- **PowerShell Note**: If script execution is restricted on your machine, always use `npm.cmd` instead of `npm`.
-
-### 1. Clone the Repository
-```powershell
-git clone https://github.com/aniljat1116-web/music-download-agent.git
-cd music-download-agent
-```
-
-### 2. Install Dependencies
-
-Install root server packages:
-```powershell
-npm.cmd install
-```
-
-Install React client packages:
-```powershell
-cd client
-npm.cmd install
-cd ..
-```
-
-### 3. Build Frontend
-Compile the React frontend with Vite:
-```powershell
-npm.cmd run build
-```
-
-### 4. Run the Agent
-```powershell
-npm.cmd start
-```
-
-Open your browser and navigate to:
-👉 **`http://localhost:5000`**
-
----
-
-## 🛠️ Development Mode
-
-To run backend and frontend with hot-reload enabled:
-
-```powershell
-# Terminal 1 - Backend (port 5000)
-npm.cmd run server
-
-# Terminal 2 - Frontend Vite Dev Server (port 3000)
-npm.cmd run client
-```
-
-Navigate to `http://localhost:3000`. API calls are automatically proxied to port 5000.
-
----
-
-## 🧪 Running Tests
-
-The test suite validates URL parsing, Windows-safe filename sanitization, Chromium/Edge executable resolution, Express endpoints, and executes a real end-to-end browser automation download into `downloads/`:
-
-```powershell
-npm.cmd test
-```
-
-### Expected Output:
-```text
-==================================================
-🧪 RUNNING MUSIC DOWNLOAD AGENT TEST SUITE
-==================================================
-✅ POST /api/validate [Valid URL] passed
-✅ POST /api/validate [Invalid URL] passed
-✅ GET /api/downloads passed
-✅ GET / (Static React Frontend) passed
-✅ [PASS] Standard watch URL
-✅ [PASS] Short youtu.be URL
-✅ [PASS] YouTube Shorts URL
-✅ [PASS] Raw 11-char Video ID
-✅ [PASS] Reject invalid URLs
-✅ [PASS] Sanitize Windows illegal filename characters
-✅ [PASS] Format file size correctly
-✅ [PASS] Detect Chromium/Edge browser on Windows
-✅ [PASS] Automate youaudiodown.com and download Rick Astley audio
-
-Verified File: Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster).m4a
-File Size: 3.29 MB (3449447 bytes)
-Elapsed Time: 15s
-
-==================================================
-🏁 TEST RESULTS: 10/10 PASSED
-==================================================
-```
-
----
-
-## 🐳 Docker & Cloud Deployment
-
-### 1. Build and Run Container Locally
-```bash
-docker build -t music-download-agent .
-docker run -d -p 5000:5000 --name music-agent music-download-agent
-```
-
-### 2. Environment Variables Configuration
-
-Copy `.env.example` to `.env` or configure them in your cloud hosting provider dashboard:
-
-| Variable | Default | Description |
-|---|---|---|
-| `PORT` | `5000` | Port on which the HTTP server listens |
-| `HOST` | `0.0.0.0` | Network interface to bind |
-| `API_KEY` | *(empty)* | Optional authorization token. When set, requires `x-api-key` header on download and delete endpoints |
-| `MAX_CONCURRENT_JOBS` | `1` | Maximum parallel browser instances before jobs queue |
-| `JOB_TTL_MS` | `3600000` | Memory retention duration for completed/errored jobs (1 hour) |
-| `PUPPETEER_EXECUTABLE_PATH` | `/usr/bin/chromium` | System path to Chromium or Google Chrome binary |
-| `DOWNLOADS_DIR` | `./downloads` | Path to persistent storage volume for audio files |
-
----
-
-## 📡 API Reference
+## API Reference
 
 ### `GET /health`
-Cloud orchestrator liveness and readiness probe.
+
+Health check endpoint for Render and waking the free-tier service.
+
+**Response (`200 OK`):**
+```json
+{ "status": "ok" }
+```
+
+### `POST /download`
+
+Validates a single YouTube video URL, converts the audio to 128 kbps MP3, and streams the MP3 file back.
+
+**Request:**
 ```json
 {
-  "status": "healthy",
-  "uptimeSeconds": 120,
-  "activeJobs": 0,
-  "queuedJobs": 0,
-  "memory": { "rssMb": 65.4, "heapUsedMb": 32.1 }
+  "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 }
 ```
 
-### `POST /api/validate`
-Validates whether a URL or ID is a valid YouTube video.
+**Success (`200 OK`):**
+- Headers: `Content-Type: audio/mpeg`, `Content-Disposition: attachment; filename="..."`
+- Body: Raw MP3 audio bytes
+
+**Error (`400`, `403`, `404`, `422`, `429`, `502`, `504`):**
 ```json
-{ "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+{
+  "error": "Video is private and cannot be downloaded."
+}
 ```
-
-### `POST /api/download`
-Starts a download job asynchronously and returns a `jobId`.
-```json
-// Response
-{ "jobId": "job_1729661234_a1b2c3", "status": "started" }
-```
-
-### `GET /api/progress/:jobId`
-Server-Sent Events (SSE) stream providing real-time percentage, phase, and logs.
-
-### `GET /api/downloads`
-Returns the list of all files downloaded to the `downloads/` directory.
-
-### `GET /api/downloads/:filename`
-Streams or downloads the audio file. Supports HTTP `Range` headers for seeking in audio players.
-
-### `DELETE /api/downloads/:filename`
-Permanently deletes a file from the server's `downloads/` folder.
 
 ---
 
-## 📄 License
-This project is licensed under the [MIT License](LICENSE).
+## Running Locally
+
+### Prerequisites
+
+- **Node.js** `>= 20`
+- **yt-dlp** (`pip install "yt-dlp[default]"`)
+- **ffmpeg** installed and available on `PATH`
+
+### Start the Server
+
+```bash
+npm install
+npm start
+```
+
+The server listens on `http://localhost:5000` by default.
+
+### Test with `curl`
+
+```bash
+curl -X POST http://localhost:5000/download \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}' \
+  --output test.mp3
+```
+
+Check health:
+```bash
+curl http://localhost:5000/health
+```
+
+### Run with Docker Locally
+
+```bash
+docker build -t tuneguessr-music-agent .
+docker run --rm -p 5000:5000 -e PORT=5000 tuneguessr-music-agent
+```
+
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `5000` | Port to listen on (Render sets this automatically) |
+| `HOST` | `0.0.0.0` | Network interface to bind |
+| `MAX_CONCURRENT_DOWNLOADS` | `2` | Maximum parallel `yt-dlp` downloads |
+| `MAX_QUEUE_SIZE` | `6` | Maximum waiting requests before returning `429` |
+| `DOWNLOAD_TIMEOUT_MS` | `90000` | Max time (ms) allowed per download + conversion |
+| `QUEUE_WAIT_TIMEOUT_MS` | `60000` | Max time (ms) a request waits in queue before returning `429` |
+| `MAX_DURATION_SECONDS` | `600` | Max allowed video duration in seconds (10 minutes) |
+| `YT_COOKIES_PATH` | *(unset)* | Optional path to a Netscape-format `cookies.txt` file |
+| `YT_COOKIES_BASE64` | *(unset)* | Optional base64-encoded `cookies.txt` contents (alternative to file mount) |
+| `AUTO_UPDATE_YTDLP` | `true` | Set to `false` to disable startup/scheduled `yt-dlp` updates |
+| `YTDLP_UPDATE_INTERVAL_MS` | `86400000` | Scheduled update interval in ms (default: 24 hours) |
+| `YTDLP_PATH` | `yt-dlp` | Custom path to `yt-dlp` executable |
+| `FFMPEG_PATH` | *(auto)* | Optional path to `ffmpeg` binary or directory |
+| `CORS_ORIGINS` | *(unset)* | Optional comma-separated extra allowed CORS origins |
+| `API_KEY` | *(unset)* | Optional shared secret (`x-api-key` or `Authorization: Bearer <key>`) |
+
+> CORS is enabled by default for `https://music-party-game.onrender.com` and `http(s)://localhost:*` / `127.0.0.1:*`.
+
+---
+
+## Deploying on Render (Docker)
+
+1. Set the service **Runtime** to **Docker** (uses the root `Dockerfile`, or deploy via `render.yaml`).
+2. Do **not** hardcode `PORT` if Render provides it dynamically, or ensure your app reads `process.env.PORT` (already configured).
+3. If YouTube blocks Render's datacenter IP with *"Sign in to confirm you're not a bot"*:
+   - Export YouTube cookies to `cookies.txt`.
+   - Upload it as a Render **Secret File** (e.g. `/etc/secrets/cookies.txt`) and set `YT_COOKIES_PATH=/etc/secrets/cookies.txt`, **or** base64-encode it into `YT_COOKIES_BASE64`.
+
+---
+
+## Running Tests
+
+```bash
+npm test
+```
